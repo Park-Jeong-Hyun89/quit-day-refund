@@ -1,0 +1,14 @@
+{
+ "gym": [{ "category": "services-fitness-gyms" }],
+ "yoga": [{ "category": "services-fitness-yoga" }],
+ "pt": [{ "category": "services-fitness-pt" }],
+ "academy": [
+  { "category": "services-education-english", "match": "^(?![\\s\\S]*(온라인|인강|유학원|운전(을|\\s)*(면허|전문|학원|연수|교습|배우|교육|강습|기능|도로|필기|실기|시험)))[\\s\\S]*학원" },
+  { "category": "services-education-math", "match": "^(?![\\s\\S]*(온라인|인강|유학원|운전(을|\\s)*(면허|전문|학원|연수|교습|배우|교육|강습|기능|도로|필기|실기|시험)))[\\s\\S]*학원" },
+  { "category": "services-education-test-prep", "match": "^(?![\\s\\S]*(온라인|인강|유학원|운전(을|\\s)*(면허|전문|학원|연수|교습|배우|교육|강습|기능|도로|필기|실기|시험)))[\\s\\S]*학원" },
+  { "category": "services-education-language", "match": "^(?![\\s\\S]*(온라인|인강|유학원|운전(을|\\s)*(면허|전문|학원|연수|교습|배우|교육|강습|기능|도로|필기|실기|시험)))[\\s\\S]*학원" },
+  { "category": "services-education-music", "match": "^(?![\\s\\S]*(온라인|인강|유학원|운전(을|\\s)*(면허|전문|학원|연수|교습|배우|교육|강습|기능|도로|필기|실기|시험)))[\\s\\S]*학원" },
+  { "category": "services-education-art", "match": "^(?![\\s\\S]*(온라인|인강|유학원|운전(을|\\s)*(면허|전문|학원|연수|교습|배우|교육|강습|기능|도로|필기|실기|시험)))[\\s\\S]*학원" },
+  { "category": "services-education-certification", "match": "^(?![\\s\\S]*(온라인|인강|유학원|운전(을|\\s)*(면허|전문|학원|연수|교습|배우|교육|강습|기능|도로|필기|실기|시험)))[\\s\\S]*학원" }
+ ]
+}

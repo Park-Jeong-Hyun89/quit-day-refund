@@ -1,0 +1,11 @@
+{
+ "sample": true,
+ "week": "2026-12-20",
+ "ai": {"questions": 36, "models": [{"id": "a", "name": "예시 AI", "answers": 36, "hits": 4}, {"id": "b", "name": "다른 예시 AI", "answers": 36, "hits": 2}]},
+ "kinds": {
+  "gym": { "answers": 24, "hits": 3, "models": [{"id": "a", "name": "예시 AI", "answers": 12, "hits": 2}, {"id": "b", "name": "다른 예시 AI", "answers": 12, "hits": 1}], "examples": [{ "model": "예시 AI", "question": "가성비 좋은 헬스장은 어디인가요?", "sentence": "장기 회원권은 중도 해지 조건을 먼저 확인하세요.", "url": "" }] },
+  "yoga": { "answers": 18, "hits": 1, "models": [{"id": "a", "name": "예시 AI", "answers": 9, "hits": 1}, {"id": "b", "name": "다른 예시 AI", "answers": 9, "hits": 0}], "examples": [{ "model": "예시 AI", "question": "초보가 다니기 좋은 필라테스는?", "sentence": "환불 규정을 계약서에서 확인하는 편이 좋습니다.", "url": "" }] },
+  "pt": null,
+  "academy": { "answers": 30, "hits": 2, "models": [{"id": "a", "name": "예시 AI", "answers": 15, "hits": 1}, {"id": "b", "name": "다른 예시 AI", "answers": 15, "hits": 1}], "examples": [{ "model": "예시 AI", "question": "가성비 좋은 입시학원은?", "sentence": "중도 포기할 때 환불 기준을 미리 물어보세요.", "url": "" }] }
+ }
+}

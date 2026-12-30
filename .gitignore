@@ -1,0 +1,4 @@
+dist/
+genrank.json
+.env
+genrank.json.tmp

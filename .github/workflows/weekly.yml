@@ -1,0 +1,53 @@
+name: 주간 자료 갱신
+# 저장소 변수 DEPLOY가 on일 때만 배포한다. 그 전에는 받기와 빌드까지만 한다.
+on:
+  schedule:
+    - cron: "17 1 * * 1" # 월요일 10:17 KST. 한국어 집계는 일요일에 끝난다
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      first:
+        description: 첫 배포 (공개된 화면이 아직 없음)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: pages
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: 공개 주소 정하기 # 저장소 변수 SITE_URL이 없으면 GitHub Pages 기본 주소
+        run: |
+          site="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          echo "SITE_URL=${SITE:-$site}" >> "$GITHUB_ENV"
+        env:
+          SITE: ${{ vars.SITE_URL }}
+      - run: node --test
+      - run: node fetch.mjs
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          FIRST_DEPLOY: ${{ vars.DEPLOY != 'on' || inputs.first == true }} # 배포를 켠 뒤 화면이 404면 멈춘다
+      - run: node build.mjs --release
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: build
+    if: vars.DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

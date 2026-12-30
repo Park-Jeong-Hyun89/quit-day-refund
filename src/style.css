@@ -1,0 +1,54 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151211);--ink:light-dark(#1b1614,#f4eeea);--soft:light-dark(#6a5d57,#b8aaa3);--line:light-dark(#d9cfc9,#443a36);--track:light-dark(#b8402a,#8f2f1e);--deep:light-dark(#8e2c1a,#5f1c10);--lane:#fff;--go:#ffd84a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+a{color:inherit}
+header{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding:10px max(5vw,16px)}
+header b{font:400 22px/1.2 "Black Han Sans","Noto Sans KR",sans-serif}
+nav{display:flex;flex-wrap:wrap;gap:0 18px}
+nav a{padding:10px 0;text-decoration:none;border-bottom:3px solid transparent}
+nav a[aria-current]{border-color:var(--track);font-weight:700}
+section{padding:clamp(26px,4vw,52px) max(5vw,16px)}
+h1,h2{margin:0;text-wrap:balance}
+h1{font:400 clamp(30px,5vw,46px)/1.12 "Black Han Sans","Noto Sans KR",sans-serif}
+h2{font-size:19px;line-height:1.4}
+.track{background:var(--track);color:var(--lane)}
+form{display:flex;flex-wrap:wrap;gap:12px 28px;margin:20px 0 0}
+form div{display:flex;flex-wrap:wrap;gap:12px 28px}
+label{font-size:14px}
+label span{display:flex;align-items:center;gap:6px;font-size:16px}
+form input{height:44px;width:8.5em;padding:0 2px;font:700 18px "Noto Sans KR",sans-serif;color:var(--lane);background:none;border:0;border-bottom:2px solid var(--lane);border-radius:0;color-scheme:dark}
+#months,#sessions{width:3.2em}
+[data-kind=pt] .only-day,body:not([data-kind=pt]) .only-session{display:none}
+#error{margin:14px 0 0;font-weight:700}#error:empty{display:none}
+#result{margin-top:24px}.invalid :is(#result,.plot,.ends,#hint,#share,.sum){display:none}
+#position{margin:0;font-size:17px}
+#refund{margin:0;font:400 clamp(52px,12vw,124px)/1 "Black Han Sans","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.plot{position:relative;height:clamp(150px,24vw,240px);margin-top:20px;border-bottom:3px solid var(--lane)}
+#chart{position:absolute;inset:0}
+svg{display:block;width:100%;height:100%;background:repeating-linear-gradient(var(--deep) 0 calc(25% - 2px),color-mix(in srgb,var(--lane) 45%,var(--deep)) calc(25% - 2px) 25%)}
+.rest{fill:var(--lane)}.gone{fill:var(--deep);opacity:.42}
+.mark{stroke:var(--go);stroke-width:4;vector-effect:non-scaling-stroke}
+.dot{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--go);border:4px solid #1b1614}
+#quit{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.plot:has(:focus-visible){outline:3px solid var(--go);outline-offset:4px}
+.ends{display:flex;justify-content:space-between;gap:8px;margin:8px 0 0;font-size:14px}
+#hint{margin:16px 0 0;font-size:18px;font-weight:700;min-height:1.6em}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:32px 44px}
+dl{margin:12px 0 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}.total{font-weight:700;border-bottom:3px solid var(--ink)!important}
+ol{margin:12px 0;padding-left:1.3em}li{margin:6px 0}
+#notice{white-space:pre-line;margin:12px 0}
+button{min-height:44px;padding:8px 18px;font:700 16px "Noto Sans KR",sans-serif;color:var(--bg);background:var(--ink);border:0;border-radius:3px;cursor:pointer}
+a:focus-visible,button:focus-visible,form input:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+.said{background:var(--go);color:#1b1614}
+.said h2{font:400 clamp(24px,3.6vw,34px)/1.25 "Black Han Sans","Noto Sans KR",sans-serif;max-width:22em}
+.tally{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}
+.tally i{width:22px;height:30px;border:2px solid #1b1614}.tally .hit{background:#1b1614}
+.many{gap:3px}.many i{width:8px;height:11px;border-width:1px}
+blockquote{margin:14px 0;font-size:18px;font-weight:700}blockquote footer{font-size:14px;font-weight:400}
+.lead{max-width:34em;margin:16px 0 0;font-size:19px}
+#share{margin-top:18px;color:#1b1614;background:var(--go)}
+.ai article{padding:0 0 22px}.ai article p{margin:0}.ai .count{font-size:18px;font-weight:700}.ai .tally{margin:10px 0}
+.src{margin:18px 0 0;font-size:14px}
+.basis p{max-width:46em;color:var(--soft)}.basis b{color:var(--ink)}

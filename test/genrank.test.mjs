@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { countMentions } from "../src/genrank.mjs";
+
+const answer = (model_id, response_text, status = "ok") => ({ model_id, response_text, status });
+const result = (slug, responses) => ({ question: { slug, text: `${slug}?` }, week_start: "2026-12-20", models: [{ model_id: "a", name: "가 AI" }], responses });
+
+test("환불을 말한 답만 세고 문장과 원본 주소를 남긴다", () => {
+  const c = countMentions([result("q1", [answer("a", "가까운 곳이 좋습니다. 중도 해지 조건을 확인하세요."), answer("b", "시설이 넓습니다.")])]);
+  assert.equal(c.answers, 2);
+  assert.equal(c.hits, 1);
+  assert.deepEqual(c.examples, [{ model: "가 AI", question: "q1?", sentence: "중도 해지 조건을 확인하세요.", url: "https://www.genrank.com/ko-kr/q/q1" }]);
+});
+test("실패하거나 빈 답은 분모에서 뺀다", () => {
+  const c = countMentions([result("q1", [answer("a", "환불 규정", "failed"), answer("b", "", "empty"), answer("c", "좋습니다")])]);
+  assert.deepEqual([c.answers, c.hits], [1, 0]);
+});
+test("받은 답이 없으면 0건이 아니라 없음으로 둔다", () => {
+  assert.equal(countMentions([]), null);
+  assert.equal(countMentions([result("q1", [answer("a", "", "failed")])]), null);
+});
+test("몸이 유연해지고, 100% 환급반 같은 말은 세지 않는다", () => {
+  const says = (t) => countMentions([result("q1", [answer("a", t)])]).hits;
+  assert.equal(says("몸이 유연해지고 자세가 편해지는 곳입니다."), 0);
+  assert.equal(says("100% 환급반을 운영합니다."), 0);
+  assert.equal(says("계약해지 조건을 보세요."), 1);
+  assert.equal(says("해지하면 위약금이 있습니다."), 1);
+  assert.equal(says("중도 환급 기준을 물어보세요."), 1);
+  // 2026-12-27 주의 실제 답에서 잘못 세던 문장
+  assert.equal(says("거리가 멀면 결국 중도 포기하게 됩니다."), 0);
+  assert.equal(says("최근 몇 년간 신규·폐점·계약해지 점포 수와 가맹점주가 부담한 실제 총투자비"), 0);
+  assert.equal(says("거리가 멀면 중도 포기하게 됩니다. 환불 규정도 보세요."), 1);
+});
+test("해가 진다는 말은 해지로 세지 않는다", () => {
+  const says = (t) => countMentions([result("q1", [answer("a", t)])]).hits;
+  for (const t of ["운동하고 해지기 전에 귀가하세요.", "해지고 나면 한산합니다.", "해지면 조용한 곳입니다.", "해지는 시간에 맞춰 야외 수업을 합니다.", "해지는 모습이 보입니다."]) assert.equal(says(t), 0, t);
+  for (const t of ["해지 기준을 확인하세요.", "해지기준을 확인하세요.", "해지하기 전에 물어보세요.", "해지하면 손해입니다.", "해지기간을 확인하세요.", "해지기한이 지나면 어렵습니다.", "해지고지는 서면으로 합니다.", "해지는 언제든 할 수 있습니다.", "해지는 시간이 걸립니다."]) assert.equal(says(t), 1, t);
+});
+test("보여 줄 문장에서 꾸밈 기호를 뺀다", () => {
+  const first = (t) => countMentions([result("q1", [answer("a", t)])]).examples[0].sentence;
+  assert.equal(first("* **환불 규정:** 계약 전에 확인하세요.[3] [4]"), "환불 규정: 계약 전에 확인하세요.");
+  assert.equal(first("- 환불·양도 조건 1:1 PT"), "환불·양도 조건 1:1 PT");
+});
+test("가맹점 계약 통계만 빼고, 가맹·점포가 들어간 환불 안내는 센다", () => {
+  const says = (t) => countMentions([result("q1", [answer("a", t)])]).hits;
+  for (const t of ["가맹점마다 회원권 환불 규정이 다릅니다.", "점포 이전 시 회원권 환불이 가능합니다.", "가맹점은 많지만 중도해지 조건이 점포마다 달라요.", "계약해지 점포 수와 별개로 수강료 환불 규정도 보세요."]) assert.equal(says(t), 1, t);
+  for (const t of ["신규·폐점·계약해지 점포 수를 보세요.", "최근 **계약 해지 가맹점 수**", "가맹계약 해지 건수를 확인하세요.", "가맹점 계약해지율이 낮은 곳"]) assert.equal(says(t), 0, t);
+});
+test("꾸밈 기호가 말 중간에 있어도 센다", () => {
+  const one = (t) => countMentions([result("q1", [answer("a", t)])]);
+  for (const t of ["중도 **취소** 조건", "중도 *취소* 조건", "중도 __취소__ 조건", "중도 [취소](https://x.test/a) 조건"]) {
+    assert.equal(one(t).hits, 1, t);
+    assert.equal(one(t).examples[0].sentence, "중도 취소 조건", t);
+  }
+  assert.equal(one("PT 5*10회와 3*10회 환불 조건").examples[0].sentence, "PT 5*10회와 3*10회 환불 조건");
+});
+test("긴 문장은 환불을 말한 곳 둘레를 옮기고 줄인 곳을 표시한다", () => {
+  const first = (t) => countMentions([result("q1", [answer("a", t)])]).examples[0].sentence;
+  const pad = "시설과 위치를 살펴보고 ".repeat(20);
+  const mid = first(`${pad}환불 규정을 확인하고 ${pad}결정하세요.`), end = first(`${pad}환불 규정을 확인하세요.`), start = first(`환불 규정을 확인하고 ${pad}결정하세요.`);
+  for (const s of [mid, end, start]) { assert.match(s, /환불 규정/); assert.ok(s.length <= 162, s.length); }
+  assert.match(mid, /^….*…$/);
+  assert.match(end, /^….*환불 규정을 확인하세요\.$/);
+  assert.match(start, /^환불.*…$/);
+});
+test("해지 통계와 회원이 해지하는 곳을 구분한다", () => {
+  const says = (t) => countMentions([result("q1", [answer("a", t)])]).hits;
+  for (const t of ["가맹점의 계약해지율은 3%입니다.", "계약해지한 점포 수를 확인하세요.", "계약이 해지된 가맹점이 많은지 보세요.", "본사와 가맹점의 계약 해지 건수", "가맹점 계약해지 수가 전년 대비 늘었습니다.", "계약해지 수는 적을수록 좋습니다."]) assert.equal(says(t), 0, t);
+  for (const t of ["회원권 계약 해지 지점은 등록한 곳입니다.", "계약 해지 매장에 직접 방문해야 합니다.", "계약 해지 점포 수수료를 확인하세요.", "계약해지한 점포 수와 회원권 환불 규정을 보세요.", "회원권 계약을 해지한 점포에서 잔액을 돌려받으세요.", "계약해지 수수료를 물어보세요.", "계약 해지 수업료 정산"]) assert.equal(says(t), 1, t);
+});
+test("밑줄 하나로 꾸민 말도 세고, 주소나 이름의 밑줄은 그대로 둔다", () => {
+  const first = (t) => countMentions([result("q1", [answer("a", t)])]).examples[0]?.sentence;
+  assert.equal(first("중도 _취소_ 조건"), "중도 취소 조건");
+  assert.equal(first("중도 _취소_를 물어보세요"), "중도 취소를 물어보세요");
+  assert.equal(first("gym_a_b 환불 규정"), "gym_a_b 환불 규정");
+});
+test("AI마다 받은 답과 환불을 말한 답을 따로 센다", () => {
+  const two = (slug, a, b) => ({ ...result(slug, [answer("a", a), answer("b", b)]), models: [{ model_id: "a", name: "가 AI" }, { model_id: "b", name: "나 AI" }] });
+  const c = countMentions([two("q1", "환불 규정을 보세요.", "시설이 넓습니다."), two("q2", "위약금을 보세요.", ""), two("q3", "가깝습니다.", "해지 조건을 보세요.")]);
+  assert.deepEqual(c.models, [{ id: "a", name: "가 AI", answers: 3, hits: 2 }, { id: "b", name: "나 AI", answers: 2, hits: 1 }]);
+  assert.deepEqual([c.answers, c.hits], [5, 3]);
+});
