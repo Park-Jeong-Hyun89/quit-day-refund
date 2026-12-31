@@ -1,6 +1,6 @@
 # 그만두는 날
 
-헬스장, 요가·필라테스, PT, 학원을 중간에 그만두면 얼마를 돌려받는지 날짜나 횟수마다 보여 주는 웹 서비스입니다. GenRank.com 공모전 2027 개발 부문 출품작입니다.
+헬스장, 요가·필라테스, PT, 학원을 중간에 그만두면 얼마를 돌려받는지 날짜나 횟수마다 보여 주는 웹 서비스입니다. GenRank.com 공모전 2027 개발 부문을 위해 만들었습니다.
 
 - **환불 계산**: 낸 돈과 기간을 적고 그만두는 날을 끌면 돌려받을 돈이 바뀝니다. 결제 전에 물어볼 말과 해지 문구를 복사할 수 있습니다.
 - **AI 답 확인**: 업체를 추천한 AI의 답이 환불, 해지, 위약금을 말했는지 [GenRank.com](https://www.genrank.com/ko-kr) 자료로 세어 업종과 AI마다 보여 줍니다.
@@ -28,7 +28,7 @@ node fetch.mjs              # categories.json의 분류를 받아 genrank.json �
 
 ## 주마다 새로 만들기
 
-`.github/workflows/weekly.yml`은 월요일 10시 17분(한국 시각)에 시험하고, 자료를 받고, 공개용을 만든다.
+`.github/workflows/weekly.yml`은 월요일 10시 17분(한국 시각)과 `main`에 push할 때 시험하고, 자료를 받고, 공개용을 만든다.
 
 - **배포는 따로 켠다.** 저장소 변수 `DEPLOY`를 `on`으로 바꿔야 GitHub Pages에 배포한다. 그 전에는 push나 수동 실행으로도 만들기까지만 한다. 배포하려면 Pages의 Source도 GitHub Actions로 바꾼다. `on`으로 바꾼 뒤 첫 배포는 Actions에서 "첫 배포"를 켜고 수동으로 실행한다. 그 뒤로는 공개된 화면이 404여도 멈춘다.
 - 저장소 Secrets에 `GENRANK_API_KEY`를 넣는다. 주소가 GitHub Pages 기본 주소와 다르면 변수 `SITE_URL`에 적는다(끝의 / 없이).
