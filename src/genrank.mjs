@@ -34,11 +34,14 @@ export function countMentions(results) {
   const examples = [], models = new Map();
   for (const r of results) {
     const names = new Map((r.models ?? []).map((m) => [m.model_id, m.name]));
+    for (const [id, name] of names) if (!models.has(id)) models.set(id, { id, name, answers: 0, hits: 0 }); // 답이 없는 AI도 남긴다
+    const counted = new Set(); // 한 질문에 AI마다 답 하나만 센다
     for (const a of r.responses ?? []) {
-      if (a.status !== "ok" || !a.response_text?.trim()) continue;
-      answers++;
       const name = names.get(a.model_id) ?? a.model_id;
       if (!models.has(a.model_id)) models.set(a.model_id, { id: a.model_id, name, answers: 0, hits: 0 });
+      if (a.status !== "ok" || !a.response_text?.trim() || counted.has(a.model_id)) continue;
+      counted.add(a.model_id);
+      answers++;
       models.get(a.model_id).answers++;
       const sentence = plain(a.response_text).split(/(?<=[.!?。])\s+|\n+/).map(trim).find((s) => spot(s) >= 0);
       if (!sentence) continue;

@@ -50,8 +50,8 @@ ${inline ? `<style>${read("src/style.css")}</style>` : `<link rel="stylesheet" h
 
 /** 환불을 말한 비율이 높은 순서. 업종별 숫자를 붙인다. */
 const byModel = (data) => (data.ai?.models ?? []).map((m) => ({ ...m, missed: data.ai.questions - m.answers,
-  kinds: Object.entries(KINDS).flatMap(([id, k]) => (data.kinds[id]?.models ?? []).filter((x) => x.id === m.id).map((x) => `${k.name} ${x.hits}/${x.answers}`)) }))
-  .sort((a, b) => b.hits / b.answers - a.hits / a.answers || a.name.localeCompare(b.name, "ko"));
+  kinds: Object.entries(KINDS).flatMap(([id, k]) => (data.kinds[id]?.models ?? []).filter((x) => x.id === m.id && x.answers).map((x) => `${k.name} ${x.hits}/${x.answers}`)) }))
+  .sort((a, b) => !a.answers - !b.answers || (a.answers && b.hits / b.answers - a.hits / a.answers) || a.name.localeCompare(b.name, "ko"));
 
 export function aiPage(data, { site = "" } = {}) {
   const rows = byModel(data), sum = (key) => rows.reduce((n, r) => n + r[key], 0);
@@ -66,7 +66,7 @@ export function aiPage(data, { site = "" } = {}) {
 <section class="track"><h1>${title}</h1>
 <p class="lead">헬스장, 요가·필라테스, PT, 학원을 추천해 달라는 질문 ${data.ai?.questions ?? 0}개를 AI ${rows.length}곳에 똑같이 물었습니다. ${result}입니다.</p></section>
 <section class="said ai">${rows.map((r) => `<article><h2>${esc(r.name)}</h2>
-<p class="count">답 ${r.answers}개 가운데 ${r.hits}개${r.missed > 0 ? ` (답하지 않은 질문 ${r.missed}개)` : ""}</p>
+<p class="count">${r.answers ? `답 ${r.answers}개 가운데 ${r.hits}개${r.missed > 0 ? ` (답하지 않은 질문 ${r.missed}개)` : ""}` : "받은 답 없음"}</p>
 <div class="tally many" aria-hidden="true">${tally(r)}</div>
 <p>${esc(r.kinds.join(", "))}</p></article>`).join("\n")}
 ${source(data)}</section>
@@ -112,8 +112,9 @@ ${field("paid", "낸 돈", input.paid.toLocaleString("ko-KR"), "원", num)}
 <div><h2>그만둘 때 보낼 문구</h2><p id="notice">${esc(notice(kind, input))}</p><button type="button" id="copy-n">문구 복사</button></div></section>
 <section class="said" id="said">${said(kind, data, inline)}</section>
 <section class="basis"><h2>계산 기준과 한계</h2>
-<p><b>헬스장, 요가, 필라테스, PT:</b> 낸 돈에서 이용한 몫과 위약금을 뺍니다. 위약금은 총계약대금의 10%가 상한이라, 계약서에 더 낮게 적혀 있으면 돌려받을 돈이 늘어납니다. 근거는 <a href="https://www.law.go.kr/LSW/admRulBylInfoPLinkR.do?bylSeq=2023537&amp;admRulSeq=2100000183832&amp;viewerPopYn=Y">계속거래 위약금 산정기준</a>(공정위 고시 제2019-9호, 2019년 11월 19일 시행)과 <a href="https://www.law.go.kr/LSW/admRulBylInfoPLinkR.do?bylSeq=3110557&amp;admRulSeq=2100000270136&amp;viewerPopYn=Y">소비자분쟁해결기준</a>(제2025-14호, 2025년 12월 18일 시행)입니다.</p>
-<p><b>학원:</b> 그만둔 달은 수업이 1/3 지나기 전이면 2/3, 절반이 지나기 전이면 절반을 돌려받고, 남은 달은 전액 돌려받습니다. 수업 시간 대신 날짜로 셈하고, 딱 1/3이나 절반인 날은 적은 쪽으로 봅니다. 근거는 <a href="https://www.law.go.kr/LSW/lsBylInfoPLinkR.do?bylSeq=18481167&amp;lsiSeq=290261&amp;viewerPopYn=Y">학원법 시행령 별표 4</a>(대통령령 제36703호, 2026년 10월 1일 시행)입니다.</p>
+<p><b>요가·필라테스 이용권</b>은 본인 사정으로 기간제 이용권을 해지할 때만 이 계산기를 쓰세요. 횟수제 수강권이나 업체 사정으로 인한 해지는 계산에 포함하지 않습니다.</p>
+<p><b>헬스장, 요가, 필라테스, PT:</b> 낸 돈에서 이용한 몫과 위약금을 뺍니다. 위약금은 총계약대금의 10%가 상한이라, 계약서에 더 낮게 적혀 있으면 돌려받을 돈이 늘어납니다. 근거는 <a href="https://www.law.go.kr/LSW/admRulBylInfoPLinkR.do?bylSeq=2023537&amp;admRulSeq=2100000183832&amp;viewerPopYn=Y">계속거래 위약금 산정기준</a>(공정위 고시 제2019-9호, 2019년 11월 19일 시행)과 <a href="https://www.ftc.go.kr/www/selectBbsNttView.do?key=21&amp;bordCd=6&amp;searchCtgry=4&amp;nttSn=48406">소비자분쟁해결기준</a>(제2026-25호, 2026년 12월 31일 시행)입니다.</p>
+<p><b>학원:</b> 그만둔 달은 수업이 1/3 지나기 전이면 2/3, 절반이 지나기 전이면 절반을 돌려받고, 남은 달은 전액 돌려받습니다. 교습시간 대신 날짜로 셈한 추정액이라 실제 교습시간에 따라 달라지고, 딱 1/3이나 절반인 날은 적은 쪽으로 봅니다. 근거는 <a href="https://www.law.go.kr/LSW/lsBylInfoPLinkR.do?bylSeq=18481167&amp;lsiSeq=290261&amp;viewerPopYn=Y">학원법 시행령 별표 4</a>(대통령령 제36703호, 2026년 10월 1일 시행)입니다.</p>
 <p><b>그만두는 날</b>은 그만두겠다는 말이 업체에 도착한 날입니다. 그날까지는 나가지 않은 날도 이용한 것으로 셉니다.</p>
 <p><b>이 계산과 다른 경우:</b> 업체 잘못이나 휴업, 다쳐서 쉰 기간, 일부만 낸 계약, 사은품이나 보증금이 있는 계약, 여러 상품을 묶은 계약, 독서실, 원격 강의, 운전학원.</p>
 <p>법률 자문이 아닌 예상 금액입니다. 다툼이 있으면 1372 소비자상담센터에 문의하세요. 적은 내용은 이 기기에만 저장됩니다. "이 결과 보내기"로 만든 링크에는 낸 돈과 날짜가 들어 있습니다.</p></section>

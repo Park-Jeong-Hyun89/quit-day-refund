@@ -13,13 +13,20 @@ export function position(kind, input) {
   return KINDS[kind].unit === "session" ? `${q.total}회 중 ${q.days}회를 쓰고 그만두면` : q.days === 0 ? "시작하기 전에 그만두면" : `${full(input.quit)}, ${q.days}일째에 그만두면`;
 }
 
+/** 학원 기준은 교습시간인데 이 계산은 날짜를 쓴다. 전액을 돌려받는 시작 전에는 차이가 없다. */
+const estimated = (kind, input) => KINDS[kind].rule === "academy" && quote(kind, input).days > 0;
+
+/** "이 결과 보내기"로 보내는 글 */
+export const result = (kind, input) => `${KINDS[kind].name}에 ${won(input.paid)}을 냈다면, ${position(kind, input)} ${won(quote(kind, input).refund)}을 돌려받아요.${estimated(kind, input) ? " 날짜 기준 추정액이라 실제 교습시간에 따라 달라져요." : ""}`;
+
 export function lines(kind, input) {
   const q = quote(kind, input), k = KINDS[kind];
   if (k.rule === "academy") return [["낸 돈", won(input.paid)], ["돌려받지 못하는 수강료", `−${won(q.used)}`]];
   return [["낸 돈", won(input.paid)], [k.unit === "session" ? `쓴 ${q.days}회` : `다닌 ${q.days}일`, `−${won(q.used)}`], ["위약금 최대 10%", `−${won(q.penalty)}`]];
 }
 
-export function hint(kind, input) {
+export const hint = (kind, input) => `${next(kind, input)}${estimated(kind, input) ? " 날짜로 셈한 추정액입니다. 실제 교습시간에 따라 달라집니다." : ""}`.trim();
+function next(kind, input) {
   const q = quote(kind, input), k = KINDS[kind];
   if (q.refund === 0) return "이 기준으로는 돌려받을 돈이 없습니다.";
   if (k.rule === "academy") {
@@ -51,7 +58,7 @@ export function notice(kind, input) {
   const q = quote(kind, input), k = KINDS[kind];
   const span = k.unit === "session" ? `전체 ${q.total}회 중 ${q.days}회 이용` : `${full(input.start)} 시작, ${input.months}개월`;
   const when = k.unit === "session" ? "오늘 자로" : `${full(input.quit)} 자로`;
-  return `안녕하세요. ${k.name} 계약(${span}, 결제 금액 ${won(input.paid)})을 ${when} 해지하겠습니다.\n기준대로 계산하면 환불 금액은 약 ${won(q.refund)}입니다. 계산이 다르면 근거와 금액, 환불 날짜를 문자로 알려 주세요.${k.rule === "academy" ? " 학원법 시행령에 따라 5일 안에 돌려주셔야 합니다." : ""}`;
+  return `안녕하세요. ${k.name} 계약(${span}, 결제 금액 ${won(input.paid)})을 ${when} 해지하겠습니다.\n${estimated(kind, input) ? `날짜로 계산하면 환불 금액은 약 ${won(q.refund)}이고, 실제 교습시간에 따라 달라질 수 있습니다.` : `기준대로 계산하면 환불 금액은 약 ${won(q.refund)}입니다.`} 계산이 다르면 근거와 금액, 환불 날짜를 문자로 알려 주세요.${k.rule === "academy" ? " 학원법 시행령에 따라 5일 안에 돌려주셔야 합니다." : ""}`;
 }
 
 /** 결과 링크에 담을 값. # 뒤에 붙이므로 서버로 가지 않는다. */

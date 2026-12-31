@@ -1,5 +1,5 @@
 import { KINDS, addDays, daysBetween, addMonths, quote } from "./refund.mjs";
-import { chart, fromLink, hint, lines, notice, position, questions, toLink, won } from "./view.mjs";
+import { chart, fromLink, hint, lines, notice, position, questions, result, toLink, won } from "./view.mjs";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "quit-day-v1";
@@ -93,7 +93,7 @@ $("copy-n").addEventListener("click", (e) => copy(e.currentTarget, $("notice").t
 $("share")?.addEventListener("click", async (e) => {
   if (!current) return;
   const button = e.currentTarget, url = `${location.origin}${location.pathname}#${toLink(kind, current)}`;
-  const text = `${KINDS[kind].name}에 ${won(current.paid)}을 냈다면, ${position(kind, current)} ${won(quote(kind, current).refund)}을 돌려받아요.`;
+  const text = result(kind, current);
   if (navigator.share && matchMedia("(pointer: coarse)").matches) {
     try { return await navigator.share({ title: document.title, text, url }); } catch (err) { if (err.name === "AbortError") return; }
   }

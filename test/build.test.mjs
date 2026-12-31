@@ -33,7 +33,7 @@ test("받은 문장은 글자로만 넣는다", () => {
 });
 test("위약금은 상한으로 적고, 도착한 날과 계산에서 빠지는 계약을 알린다", () => {
   const html = page("academy", sample);
-  for (const t of ["업체에 도착한 날", "사은품", "보증금", "독서실", "원격", "운전학원", "제2019-9호", "제2025-14호", "제36703호", "5일 안에"]) assert.ok(html.includes(t), t);
+  for (const t of ["업체에 도착한 날", "사은품", "보증금", "독서실", "원격", "운전학원", "제2019-9호", "제2026-25호", "2026년 12월 31일 시행", "nttSn=48406", "제36703호", "5일 안에"]) assert.ok(html.includes(t), t);
   assert.ok(page("gym", sample).includes("위약금 최대 10%"));
   assert.ok(!page("gym", sample).includes("5일 안에 돌려"));
 });
@@ -122,4 +122,11 @@ test("AI별 숫자가 없는 앞 자료로는 공개용을 만들지 않는다",
     drop(old);
     assert.throws(() => build({ out: mkdtempSync(`${tmpdir()}/quit-`), data: old, release: true, site: "https://example.com/quit" }), /AI별 숫자/);
   }
+});
+test("한 주 내내 답이 없는 AI는 빼지 않고 답이 없다고 적는다", () => {
+  const html = aiPage({ ...compared, ai: { questions: 4, models: [m("b", 4, 0), m("a", 0, 0)] }, kinds: { gym: { answers: 4, hits: 0, models: [m("b", 4, 0), m("a", 0, 0)], examples: [] } } });
+  assert.match(html, /<p class="count">받은 답 없음<\/p>/);
+  assert.match(html, /답을 받지 못한 질문은 뺐습니다/);
+  assert.doesNotMatch(html, /NaN|답 0개|0\/0/);
+  assert.ok(html.indexOf("받은 답 없음") > html.indexOf("답 4개 가운데 0개"), "답이 없는 AI는 맨 뒤");
 });

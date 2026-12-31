@@ -80,3 +80,16 @@ test("AI마다 받은 답과 환불을 말한 답을 따로 센다", () => {
   assert.deepEqual(c.models, [{ id: "a", name: "가 AI", answers: 3, hits: 2 }, { id: "b", name: "나 AI", answers: 2, hits: 1 }]);
   assert.deepEqual([c.answers, c.hits], [5, 3]);
 });
+test("같은 질문에 같은 AI의 답이 여럿이면 하나만 센다", () => {
+  const c = countMentions([result("q1", [answer("a", "환불 규정을 보세요."), answer("a", "환불 규정을 보세요.")])]);
+  assert.deepEqual([c.answers, c.hits, c.examples.length], [1, 1, 1]);
+  assert.deepEqual(c.models.map((m) => [m.id, m.answers, m.hits]), [["a", 1, 1]]);
+  // 실패한 답 뒤에 다시 받은 답은 센다
+  const again = countMentions([result("q1", [{ model_id: "a", status: "error", response_text: null }, answer("a", "환불 규정을 보세요.")])]);
+  assert.deepEqual([again.answers, again.hits], [1, 1]);
+});
+test("답이 모두 실패한 AI도 0개로 남긴다", () => {
+  const r = { ...result("q1", [answer("a", "환불 규정을 보세요."), { model_id: "b", status: "error", response_text: null }]), models: [{ model_id: "a", name: "가 AI" }, { model_id: "b", name: "나 AI" }] };
+  assert.deepEqual(countMentions([r]).models, [{ id: "a", name: "가 AI", answers: 1, hits: 1 }, { id: "b", name: "나 AI", answers: 0, hits: 0 }]);
+  assert.equal(countMentions([{ ...r, responses: r.responses.slice(0, 1) }]).models.length, 2, "답 목록에서 빠졌어도 명단에 있으면 남긴다");
+});
