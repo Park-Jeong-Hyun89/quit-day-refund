@@ -1,10 +1,13 @@
 // 환불 예상 금액 계산. 브라우저와 Node가 같은 파일을 쓴다. 금액은 원 단위에서 버린다.
 export const KINDS = {
-  gym: { slug: "gym", name: "헬스장", rule: "prorated", unit: "day", paid: 600000, months: 12 },
-  yoga: { slug: "yoga-pilates", name: "요가·필라테스", rule: "prorated", unit: "day", paid: 900000, months: 6 },
+  gym: { slug: "gym", name: "헬스장", rule: "prorated", unit: "day", paid: 600000, months: 12, monthly: true },
+  yoga: { slug: "yoga-pilates", name: "요가·필라테스", rule: "prorated", unit: "day", paid: 900000, months: 6, monthly: true },
   pt: { slug: "pt", name: "횟수제 PT", rule: "prorated", unit: "session", paid: 1000000, sessions: 20 },
   academy: { slug: "academy", name: "학원", rule: "academy", unit: "day", paid: 900000, months: 3 },
 };
+
+/** 낸 돈과 한 달권 값의 한도. 입력, 계산, 링크가 같이 쓴다. */
+export const MOST = 1e9;
 
 const DAY = 86400000;
 function toTime(ymd) {
@@ -40,7 +43,7 @@ export function academy({ paid, months, monthIndex, elapsed, length }) {
 function check(kind, input) {
   const k = KINDS[kind];
   if (!k) throw new Error("업종을 골라 주세요");
-  if (!Number.isInteger(input.paid) || input.paid < 0 || input.paid > 1e9) throw new Error("낸 금액을 확인해 주세요");
+  if (!Number.isInteger(input.paid) || input.paid < 0 || input.paid > MOST) throw new Error("낸 금액을 확인해 주세요");
   if (k.unit === "session") {
     if (!Number.isInteger(input.sessions) || input.sessions < 1 || input.sessions > 500) throw new Error("전체 횟수를 확인해 주세요");
   } else if (!Number.isInteger(input.months) || input.months < 1 || input.months > 36) throw new Error("기간은 1~36개월로 적어 주세요");
@@ -79,4 +82,14 @@ export function nextDrop(kind, input) {
   const s = series(kind, input), now = quote(kind, input);
   const next = s.find((p) => p.i > now.days && p.refund < now.refund);
   return next ? { last: addDays(next.date, -1), before: now.refund, after: next.refund } : null;
+}
+
+/** 장기권을 중간에 그만둔 값과, 그날까지 한 달권을 이어 산 값. 시작 전이면 null. */
+export function versusMonthly(input, monthly) {
+  if (!Number.isInteger(monthly) || monthly <= 0 || monthly > MOST) return null;
+  const q = quote("gym", input);
+  if (q.days === 0) return null;
+  let months = 1;
+  while (daysBetween(input.start, addMonths(input.start, months)) < q.days) months++;
+  return { spent: input.paid - q.refund, months, rolled: months * monthly };
 }

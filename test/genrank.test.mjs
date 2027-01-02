@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { countMentions } from "../src/genrank.mjs";
+import { countMentions, readQuestion } from "../src/genrank.mjs";
 
 const answer = (model_id, response_text, status = "ok") => ({ model_id, response_text, status });
 const result = (slug, responses) => ({ question: { slug, text: `${slug}?` }, week_start: "2026-12-20", models: [{ model_id: "a", name: "가 AI" }], responses });
@@ -92,4 +92,13 @@ test("답이 모두 실패한 AI도 0개로 남긴다", () => {
   const r = { ...result("q1", [answer("a", "환불 규정을 보세요."), { model_id: "b", status: "error", response_text: null }]), models: [{ model_id: "a", name: "가 AI" }, { model_id: "b", name: "나 AI" }] };
   assert.deepEqual(countMentions([r]).models, [{ id: "a", name: "가 AI", answers: 1, hits: 1 }, { id: "b", name: "나 AI", answers: 0, hits: 0 }]);
   assert.equal(countMentions([{ ...r, responses: r.responses.slice(0, 1) }]).models.length, 2, "답 목록에서 빠졌어도 명단에 있으면 남긴다");
+});
+test("값을 적은 답과 그중 환불도 말한 답을 센다", () => {
+  const c = countMentions([result("q1", [answer("a", "월 34,900원입니다. 환불 규정도 보세요."), answer("b", "1년 36만원입니다."), answer("c", "시설이 좋습니다. 환불됩니다.")])]);
+  assert.deepEqual([c.answers, c.hits, c.priced, c.pricedHits], [3, 2, 2, 1]);
+});
+test("질문별로 AI마다 첫 답 하나만 읽고, 답이 없는 AI도 남긴다", () => {
+  const q = readQuestion(result("q1", [answer("b", "", "failed"), answer("b", "12개월 475,000원"), answer("b", "12개월 100,000원 환불")]));
+  assert.deepEqual(q.answers.map((a) => [a.id, a.ok, a.refund ?? null, a.passes?.[0].paid ?? null]), [["a", false, null, null], ["b", true, null, 475000]]);
+  assert.equal(q.url, "https://www.genrank.com/ko-kr/q/q1");
 });

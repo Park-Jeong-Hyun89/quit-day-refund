@@ -2,13 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { aiPage, build, page } from "../build.mjs";
+import { aiPage, build, page, questionPage, questionsPage } from "../build.mjs";
+import { readQuestion } from "../src/genrank.mjs";
 
 const sample = JSON.parse(readFileSync(new URL("../sample.json", import.meta.url), "utf8"));
 test("업종마다 결과가 든 페이지와 출처가 나온다", () => {
   const out = mkdtempSync(`${tmpdir()}/quit-`);
   build({ out, data: sample });
-  for (const [slug, text] of [["gym", "392,"], ["yoga-pilates", "원"], ["pt", "650,000원"], ["academy", "450,000원"]]) {
+  for (const [slug, text] of [["gym", "392,548원"], ["yoga-pilates", "원"], ["pt", "650,000원"], ["academy", "450,000원"]]) {
     const html = readFileSync(`${out}/${slug}/index.html`, "utf8");
     assert.ok(html.includes(text), slug);
     assert.match(html, /출처 <a href="https:\/\/www\.genrank\.com\/ko-kr">GenRank\.com/);
@@ -23,13 +24,15 @@ test("공개용은 예시 자료를 거부하고 미리보기를 만들지 않�
   const data = { ...sample, sample: false };
   assert.throws(() => build({ out, data, release: true }), /SITE_URL/);
   build({ out, data, release: true, site: "https://example.com/quit" });
-  assert.match(readFileSync(`${out}/pt/index.html`, "utf8"), /og:image" content="https:\/\/example\.com\/quit\/og\.png"/);
-  assert.ok(!existsSync(`${out}/preview.html`));
+  assert.match(readFileSync(`${out}/pt/index.html`, "utf8"), /og:image" content="https:\/\/example\.com\/quit\/og\/pt\.png"/);
+  for (const f of ["og.png", "og/gym.png", "og/ai.png", "404.html"]) assert.ok(existsSync(`${out}/${f}`), f);
+  assert.deepEqual(JSON.parse(readFileSync(`${out}/status.json`, "utf8")), { week: sample.week });
 });
 test("받은 문장은 글자로만 넣는다", () => {
   const bad = structuredClone(sample);
   bad.kinds.gym.examples[0].sentence = "<script>alert(1)</script> 환불";
-  for (const inline of [false, true]) assert.ok(!page("gym", bad, { inline }).includes("<script>alert"));
+  bad.questions[0].text = bad.questions[0].answers[0].refund = bad.questions[0].answers[1].passes[0].sentence = "<script>alert(1)</script>";
+  for (const html of [page("gym", bad), questionPage(bad.questions[0], bad, { site: "https://x.test" }), questionsPage(bad)]) assert.ok(!html.includes("<script>alert"));
 });
 test("위약금은 상한으로 적고, 도착한 날과 계산에서 빠지는 계약을 알린다", () => {
   const html = page("academy", sample);
@@ -41,7 +44,7 @@ test("공개용에만 사이트맵과 검색용 정보를 넣는다", () => {
   const out = mkdtempSync(`${tmpdir()}/quit-`), site = "https://example.com/quit";
   build({ out, data: { ...sample, sample: false }, release: true, site });
   const map = readFileSync(`${out}/sitemap.xml`, "utf8");
-  assert.deepEqual([...map.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]), ["gym", "yoga-pilates", "pt", "academy", "ai"].map((s) => `${site}/${s}/`));
+  assert.deepEqual([...map.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]), ["gym", "yoga-pilates", "pt", "academy", "ai", "questions", "q/sample-gym", "q/sample-yoga", "q/sample-academy"].map((s) => `${site}/${s}/`));
   assert.ok(map.includes(`<lastmod>${sample.week}</lastmod>`));
   const html = readFileSync(`${out}/academy/index.html`, "utf8");
   const info = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
@@ -60,12 +63,12 @@ test("공개용은 쓸 수 있는 답이 하나도 없는 자료를 거부하고
   assert.match(readFileSync(`${out}/gym/index.html`, "utf8"), /AI 답 3개 가운데 환불을 말한 답은 0개/);
   assert.match(readFileSync(`${out}/pt/index.html`, "utf8"), /아직 모은 AI 답이 없습니다/);
 });
-test("같은 폴더에 공개용을 만들면 앞의 예시 미리보기를 남기지 않는다", () => {
+test("질문이 사라지면 앞에 만든 그 질문의 화면도 지운다", () => {
   const out = mkdtempSync(`${tmpdir()}/quit-`);
   build({ out, data: sample });
-  assert.ok(existsSync(`${out}/preview.html`));
-  build({ out, data: { ...sample, sample: false }, release: true, site: "https://example.com/quit" });
-  assert.ok(!existsSync(`${out}/preview.html`));
+  assert.ok(existsSync(`${out}/q/sample-gym/index.html`));
+  build({ out, data: { ...sample, questions: sample.questions.slice(1) } });
+  assert.ok(!existsSync(`${out}/q/sample-gym`));
 });
 test("화면에 없는 업종의 답만 있으면 공개용을 거부한다", () => {
   const out = mkdtempSync(`${tmpdir()}/quit-`);
@@ -83,9 +86,9 @@ test("측정 주의 날짜가 없거나 달력에 없으면 공개용을 거부�
 test("보여 줄 문장은 짧은 토막보다 온전한 문장을, 서로 다른 AI에서 고른다", () => {
   const e = (model, sentence) => ({ model, question: "q", sentence, url: "https://x.test/" });
   const examples = [e("가", "환불 규정"), e("가", "첫째 환불 규정을 계약 전에 꼭 확인하세요."), e("가", "둘째 환불 규정을 계약 전에 꼭 확인하세요."), e("나", "셋째 환불 규정을 계약 전에 꼭 확인하세요."), e("다", "넷째 환불 규정을 계약 전에 꼭 확인하세요.")];
-  const html = page("gym", { ...sample, kinds: { ...sample.kinds, gym: { answers: 9, hits: 5, examples } } });
+  const html = page("gym", { ...sample, questions: [], kinds: { ...sample.kinds, gym: { answers: 9, hits: 5, examples } } });
   assert.deepEqual([...html.matchAll(/<blockquote>(..)/g)].map((m) => m[1]), ["첫째", "셋째", "넷째"]);
-  const few = page("gym", { ...sample, kinds: { ...sample.kinds, gym: { answers: 9, hits: 1, examples: examples.slice(0, 1) } } });
+  const few = page("gym", { ...sample, questions: [], kinds: { ...sample.kinds, gym: { answers: 9, hits: 1, examples: examples.slice(0, 1) } } });
   assert.equal([...few.matchAll(/<blockquote>/g)].length, 1);
 });
 test("답이 100개를 넘으면 칸을 작게 그린다", () => {
@@ -109,7 +112,6 @@ test("AI 비교 페이지는 겹친 질문을 뺀 숫자를 많이 말한 순서
   assert.match(html, /출처 <a href="https:\/\/www\.genrank\.com\/ko-kr">GenRank\.com<\/a>, 12월 27일 주/);
   assert.equal(JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]).url, "https://example.com/quit/ai/");
   assert.match(page("gym", compared), /href="\.\.\/ai\/"/);
-  assert.doesNotMatch(page("gym", compared, { inline: true }), /\.\.\/ai\//);
 });
 test("답하지 않은 질문이 있는 AI는 그 수를 밝힌다", () => {
   const html = aiPage({ ...compared, ai: { questions: 4, models: [m("a", 4, 1), m("b", 3, 2)] } });
@@ -129,4 +131,90 @@ test("한 주 내내 답이 없는 AI는 빼지 않고 답이 없다고 적는�
   assert.match(html, /답을 받지 못한 질문은 뺐습니다/);
   assert.doesNotMatch(html, /NaN|답 0개|0\/0/);
   assert.ok(html.indexOf("받은 답 없음") > html.indexOf("답 4개 가운데 0개"), "답이 없는 AI는 맨 뒤");
+});
+test("AI가 적은 회원권이 첫 계산의 값이 되고, 한 달권과 견준다", () => {
+  const html = page("gym", sample);
+  assert.match(html, /id="paid" value="480,000"/);
+  assert.match(html, /id="monthly" value="90,000"/);
+  assert.match(html, /data-paid="480000" data-months="12" data-monthly="90000"/);
+  assert.match(html, /12개월 480,000원, 1개월 90,000원으로 안내합니다/);
+  assert.match(html, /이 답은 환불을 말하지 않았습니다/);
+  assert.match(html, /중간에 그만둬도 12개월권이 2,548원 쌉니다/);
+  assert.match(html, /값을 적은 답 5개 가운데 3개는 환불을 말하지 않았습니다/);
+  const none = page("gym", { ...sample, questions: [] });
+  assert.match(none, /id="paid" value="600,000"/);
+  assert.doesNotMatch(none, /class="passes"|class="quote"|undefined|NaN/);
+  assert.doesNotMatch(page("pt", sample), /id="monthly"|class="passes"/);
+});
+test("질문마다 제목과 설명, 공유 그림이 다른 화면을 만든다", () => {
+  const [gym, yoga] = sample.questions.map((q) => questionPage(q, sample, { site: "https://x.test" }));
+  assert.match(gym, /<title>가성비 좋은 헬스장은 어디인가요\? · 그만두는 날<\/title>/);
+  assert.match(gym, /canonical" href="https:\/\/x\.test\/q\/sample-gym\/"/);
+  assert.match(gym, /AI 2곳의 답 가운데 값을 적은 답은 1개, 환불을 말한 답은 1개/);
+  assert.match(gym, /절반 다니고 그만두면 <strong>192,[\d]{3}원/);
+  assert.match(gym, /href="\.\.\/\.\.\/gym\/#paid=480000&amp;months=12/);
+  assert.match(gym, /rel="next" href="\.\.\/sample-yoga\/"/);
+  assert.match(yoga, /og\/yoga\.png/);
+  assert.match(yoga, /받은 답 없음/);
+  const empty = { ...sample.questions[0], answers: [{ id: "a", name: "가", ok: false }] };
+  assert.match(questionPage(empty, sample), /이번 주에는 받은 답이 없습니다/);
+});
+test("질문별 답이 없는 앞 자료나 주소로 쓸 수 없는 질문은 거부한다", () => {
+  const at = (questions) => () => build({ out: mkdtempSync(`${tmpdir()}/quit-`), data: { ...sample, sample: false, questions }, release: true, site: "https://x.test" });
+  assert.throws(at(undefined), /질문별 답이 없는/);
+  assert.throws(at([{ ...sample.questions[0], slug: "../x" }]), /화면 주소로 쓸 수 없는/);
+});
+/** AI의 답 한 줄이 화면에 나오기까지. 자료를 받아 읽는 함수와 화면을 만드는 함수를 그대로 쓴다. */
+function screens(text, kind = "gym") {
+  const q = readQuestion({ question: { slug: "s", text: "어디가 좋나요?" }, responses: [{ model_id: "a", model_display_name: "가 AI", status: "ok", response_text: text }] });
+  const data = { ...sample, questions: [{ ...sample.questions[0], ...q, slug: "s", kinds: [kind] }] };
+  return { main: page(kind, data), one: questionPage(data.questions[0], data) };
+}
+test("월 요금으로 적은 장기권은 기간을 곱한 총액으로 첫 화면에 나온다 (PR #6 검수)", () => {
+  const { main } = screens("3개월권 월 이용료 6만원");
+  assert.match(main, /id="paid" value="180,000"/);
+  assert.match(main, /id="refund">102,000원/);
+  assert.doesNotMatch(main, /34,000원/);
+});
+test("운동복 대여료를 한 달권으로 견주지 않는다 (PR #6 검수)", () => {
+  const { main, one } = screens("헬스장 12개월 48만원, 운동복 1개월 1만원");
+  assert.match(main, /id="paid" value="480,000"/);
+  for (const html of [main, one]) assert.doesNotMatch(html, /한 달권을 이어 사는 쪽|쌉니다|&amp;monthly=/);
+});
+test("최저가로 적은 값은 최저가라고 알리고 견주지 않는다 (PR #6 검수)", () => {
+  const { main, one } = screens("1개월 과정이 18만원부터 시작하고, 3개월권은 46만원부터입니다.", "yoga");
+  assert.match(main, /<b>3개월 460,000원부터<\/b>/);
+  assert.match(main, /AI가 적은 최저가/);
+  assert.match(one, /3개월 460,000원부터[^]*최저가로 계산/);
+  assert.doesNotMatch(main, /쌉니다/);
+});
+test("질문 화면의 계산 링크는 한 달권 값도 넘긴다 (PR #6 검수)", () => {
+  assert.match(questionPage(sample.questions[0], sample), /#paid=480000&amp;months=12[^"]*&amp;monthly=90000"/);
+});
+test("월 단위나 지점 제한이 값 뒤에 붙은 답도 첫 화면과 질문 링크에 잘못 나오지 않는다 (PR #6 재검수)", () => {
+  for (const text of ["3개월권 6만원(1개월당)", "3개월권 6만원(한 달 기준)", "월 납부액은 3개월권 6만원입니다."]) {
+    const { main, one } = screens(text);
+    assert.match(main, /id="paid" value="600,000"/, text); // 자동으로 고르지 않고 업종의 예를 쓴다
+    for (const html of [main, one]) assert.doesNotMatch(html, /34,000원|paid=60000&|class="pick"/, text);
+  }
+  const { main, one } = screens("강남점 12개월 48만원, 1개월 9만원(홍대점 한정)");
+  assert.match(main, /id="paid" value="480,000"/);
+  assert.match(one, /#paid=480000&amp;months=12/);
+  for (const html of [main, one]) assert.doesNotMatch(html, /쌉니다|&amp;monthly=/);
+});
+test("표의 월 이용료와 다른 지점에서만 되는 한 달권이 화면에 잘못 나오지 않는다 (PR #6 3차 검수)", () => {
+  const table = screens("| 헬스장 | 월 이용료 |\n| --- | --- |\n| A짐 | 3개월권 6만원 |");
+  assert.match(table.main, /id="paid" value="600,000"/);
+  for (const html of [table.main, table.one]) assert.doesNotMatch(html, /34,000원|paid=60000&|class="pick"/);
+  const other = screens("강남점 12개월 48만원, 1개월 9만원은 홍대점에서만 가능합니다.");
+  assert.match(other.main, /id="paid" value="480,000"/);
+  for (const html of [other.main, other.one]) assert.doesNotMatch(html, /쌉니다|&amp;monthly=/);
+  const same = screens("강남점은 12개월 48만원, 1개월 9만원입니다.");
+  assert.match(same.main, /12개월권이 2,548원 쌉니다/);
+  assert.match(same.one, /&amp;monthly=90000/);
+});
+test("두 번째 표의 월 이용료도 총액으로 화면에 나오지 않는다 (PR #6 4차 검수)", () => {
+  const { main, one } = screens("| 지점 | 운영시간 |\n| --- | --- |\n| A짐 | 24시간 |\n\n| 헬스장 | 월 이용료 |\n| --- | --- |\n| A짐 | 3개월권 6만원 |");
+  assert.match(main, /id="paid" value="600,000"/);
+  for (const html of [main, one]) assert.doesNotMatch(html, /34,000원|paid=60000&|class="pick"/);
 });

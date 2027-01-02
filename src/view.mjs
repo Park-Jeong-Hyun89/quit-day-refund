@@ -1,5 +1,5 @@
 // 화면 문구와 그림. 빌드할 때 첫 HTML을 만들고, 브라우저에서 같은 함수로 다시 그린다.
-import { KINDS, addDays, quote, series, nextDrop } from "./refund.mjs";
+import { KINDS, MOST, addDays, daysBetween, quote, series, nextDrop, versusMonthly } from "./refund.mjs";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const won = (n) => `${n.toLocaleString("ko-KR")}원`;
@@ -37,14 +37,39 @@ function next(kind, input) {
   return k.unit === "session" ? `${last.i + 1}회부터는 돌려받을 돈이 없습니다.` : `${full(addDays(last.date, 1))}부터는 돌려받을 돈이 없습니다.`;
 }
 
-/** 금액이 줄어드는 모양. 가로는 이용한 날이나 횟수, 세로는 돌려받을 돈. */
-export function chart(kind, input) {
-  const s = series(kind, input), W = 1000, H = 300, n = s.length - 1;
-  const x = (i) => (i / n) * W, y = (r) => H - (r / Math.max(1, input.paid)) * H;
-  let d = `M0 ${y(s[0].refund).toFixed(1)}`;
-  for (const p of s.slice(1)) d += `H${x(p.i).toFixed(1)}V${y(p.refund).toFixed(1)}`;
-  const at = quote(kind, input), cx = x(at.days).toFixed(1), cy = y(at.refund).toFixed(1);
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="rest" d="${d}V${H}H0Z"/><path class="gone" d="M0 0H${cx}V${H}H0Z"/><path class="mark" d="M${cx} 0V${H}"/></svg><i class="dot" style="left:${(at.days / n) * 100}%;top:${(cy / H) * 100}%"></i>`;
+/** 회원권을 그만두는 날에서 찢은 모양. 넓이가 곧 돈이다: 쓴 돈, 위약금, 돌려받을 돈. 구멍은 한 달이나 한 번. */
+export function ticket(kind, input) {
+  const q = quote(kind, input), k = KINDS[kind], paid = Math.max(1, input.paid);
+  const used = Math.min(q.used, paid), fee = Math.min(q.penalty, paid - used), part = (n) => `${((n / paid) * 100).toFixed(2)}%`;
+  const holes = k.unit === "session" ? input.sessions : input.months, room = (n) => n / paid > 0.26;
+  return `<div class="pass${holes > 24 ? " plain" : ""}${q.refund ? "" : " spent"}" style="--n:${holes}" aria-hidden="true"><div class="used" style="width:${part(used)}">${room(used) ? "<b>쓴 돈</b>" : ""}</div><div class="fee" style="width:${part(fee)}"></div><div class="back" style="width:${part(q.refund)}">${room(q.refund) ? "<b>돌려받을 돈</b>" : ""}</div></div><i class="dot" style="left:${((q.days / q.total) * 100).toFixed(2)}%" aria-hidden="true"></i>`;
+}
+
+/** 한 달권을 이어 산 것과 견준다. 값이 없거나 비교할 수 없는 업종이면 빈 글자. */
+export function versus(kind, input, monthly) {
+  const v = KINDS[kind].monthly ? versusMonthly(input, monthly) : null;
+  if (!v) return "";
+  const top = Math.max(v.spent, v.rolled), gap = Math.abs(v.rolled - v.spent);
+  const row = (label, n, cls) => `<div class="${cls}"><span>${label}</span><i style="width:${((n / top) * 100).toFixed(1)}%"></i><b>${won(n)}</b></div>`;
+  return `<p>${gap === 0 ? "두 쪽이 같습니다." : v.spent < v.rolled ? `중간에 그만둬도 ${input.months}개월권이 ${won(gap)} 쌉니다.` : `한 달권을 이어 사는 쪽이 ${won(gap)} 쌉니다.`}</p>${row(`${input.months}개월권을 그만두면`, v.spent, "long")}${row(`한 달권 ${v.months}번`, v.rolled, "month")}`;
+}
+
+/** 이용 중인 회원권이면 오늘 금액과 한 주 뒤에 줄어들 돈. 기간 밖이면 null. */
+export function todayLine(kind, input, today) {
+  if (KINDS[kind].unit === "session") return null;
+  const now = { ...input, quit: today }, q = quote(kind, now), at = daysBetween(input.start, today) + 1;
+  if (at < 1 || at > q.total) return null;
+  const drop = q.refund - quote(kind, { ...input, quit: addDays(today, 7) }).refund;
+  return { days: at, text: `오늘 그만두면 ${won(q.refund)}을 돌려받습니다.${drop > 0 ? ` 한 주 미루면 ${won(drop)} 줄어듭니다.` : ""}` };
+}
+
+/** 달력에 넣을 일정. 학원은 금액이 줄기 전 마지막 날, 나머지는 고른 날. 전날 오전 9시에 알린다. */
+export function calendar(kind, input, stamp) {
+  const drop = KINDS[kind].rule === "academy" ? nextDrop(kind, input) : null;
+  const on = drop?.last ?? input.quit, refund = drop?.before ?? quote(kind, input).refund, flat = (ymd) => ymd.replaceAll("-", "");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//quit-day//KO", "BEGIN:VEVENT", `UID:${kind}-${flat(on)}@quit-day`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${flat(on)}`, `DTEND;VALUE=DATE:${flat(addDays(on, 1))}`, `SUMMARY:${KINDS[kind].name} 계속 다닐지 정하는 날`,
+    `DESCRIPTION:이날까지 그만두겠다고 알리면 약 ${won(refund).replaceAll(",", "\\,")}을 돌려받습니다.`, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:그만두는 날", "TRIGGER:-PT15H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }
 
 export function questions(kind) {
@@ -64,16 +89,18 @@ export function notice(kind, input) {
 /** 결과 링크에 담을 값. # 뒤에 붙이므로 서버로 가지 않는다. */
 export const toLink = (kind, input) => new URLSearchParams({
   paid: input.paid, ...(KINDS[kind].unit === "session" ? { sessions: input.sessions } : { months: input.months, start: input.start }), quit: quote(kind, input).days,
+  ...(KINDS[kind].monthly && input.monthly > 0 ? { monthly: input.monthly } : {}),
 }).toString();
 
 /** 링크에서 받은 값. 하나라도 틀리면 null이라 받은 사람의 화면을 바꾸지 않는다. */
 export function fromLink(kind, hash) {
-  const p = new URLSearchParams(hash.replace(/^#/, "")), session = KINDS[kind].unit === "session";
-  const n = (key) => (/^\d{1,10}$/.test(p.get(key) ?? "") ? Number(p.get(key)) : NaN);
+  const p = new URLSearchParams(hash.replace(/^#/, "")), k = KINDS[kind], session = k.unit === "session";
+  const n = (key) => (/^\d{1,10}$/.test(p.get(key) ?? "") ? Number(p.get(key)) : NaN), comma = (x) => x.toLocaleString("ko-KR");
   const paid = n("paid"), quit = n("quit"), start = p.get("start") ?? "";
+  if (p.has("monthly") && !(k.monthly && n("monthly") > 0 && n("monthly") <= MOST)) return null;
   try {
     const q = quote(kind, session ? { paid, sessions: n("sessions"), usedSessions: quit } : { paid, months: n("months"), start, quit: addDays(start, quit - 1) });
     if (!(quit <= q.total)) return null;
   } catch { return null; }
-  return { paid: paid.toLocaleString("ko-KR"), ...(session ? { sessions: String(n("sessions")) } : { months: String(n("months")), start }), quit };
+  return { paid: comma(paid), ...(session ? { sessions: String(n("sessions")) } : { months: String(n("months")), start }), ...(k.monthly ? { monthly: p.has("monthly") ? comma(n("monthly")) : "" } : {}), quit };
 }

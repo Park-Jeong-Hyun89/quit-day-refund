@@ -1,4 +1,5 @@
 // GenRank.com API v2에서 질문과 답을 받아 환불 관련 언급을 센다. 키는 서버나 빌드 환경에서만 쓴다.
+import { passesIn, saysPrice, sentences, trim } from "./passes.mjs";
 import { isDay } from "./refund.mjs";
 
 const BASE = "https://www.genrank.com/api/v2";
@@ -12,13 +13,6 @@ const FRANCHISE = new RegExp([
   `계약(을|이)?\\s*(중도\\s*)?해지(한|된|당한)?\\s*(가맹점|점포|매장|지점)(의)?\\s*${STAT}`,
   "(?<!(회원권|이용권|수강)\\s*)계약(을|이)?\\s*(중도\\s*)?해지(한|된|당한)\\s*(가맹점|점포)(이|가)(?=\\s)", // "해지한 점포에서"는 장소다
 ].join("|"), "g");
-const plain = (s) => s
-  .replace(/\[\d+\](\([^)\s]*\))?/g, "")
-  .replace(/\[([^\]]*)\]\([^)\s]*\)/g, "$1")
-  .replace(/\*\*|__/g, "")
-  .replace(/(?<![A-Za-z0-9_])_(?=[^\s_])([^_\n]+?)(?<!\s)_(?![A-Za-z0-9_])/g, "$1")
-  .replace(/(?<![\d*])\*(?=[^\s*])([^*\n]+?)(?<!\s)\*/g, "$1");
-const trim = (s) => s.replace(/^[\s*#•\-]+/, "").trim();
 /** 환불을 말한 자리. 없으면 -1 */
 const spot = (s) => s.replace(FRANCHISE, (m) => " ".repeat(m.length)).search(WORDS);
 /** 긴 문장은 환불을 말한 자리 둘레 160자만 옮긴다. */
@@ -28,29 +22,34 @@ function excerpt(s, max = 160) {
   return `${from ? "…" : ""}${s.slice(from, from + max).trim()}${from + max < s.length ? "…" : ""}`;
 }
 
+/** 질문 하나에 AI마다 답 하나. 답이 없거나 실패한 AI는 ok가 false다. */
+export function readQuestion(r) {
+  const answers = new Map((r.models ?? []).map((m) => [m.model_id, { id: m.model_id, name: m.name, ok: false }]));
+  for (const a of r.responses ?? []) {
+    const now = answers.get(a.model_id) ?? { id: a.model_id, name: a.model_id, ok: false };
+    answers.set(a.model_id, now);
+    if (now.ok || a.status !== "ok" || !a.response_text?.trim()) continue; // 한 질문에 AI마다 답 하나만 센다
+    const found = sentences(a.response_text).map(trim).find((s) => spot(s) >= 0);
+    Object.assign(now, { ok: true, refund: found ? excerpt(found) : null, price: saysPrice(a.response_text), passes: passesIn(a.response_text).map((p) => ({ ...p, sentence: p.sentence.slice(0, 160) })) });
+  }
+  return { slug: r.question.slug, text: r.question.text, url: `https://www.genrank.com/ko-kr/q/${encodeURIComponent(r.question.slug)}`, answers: [...answers.values()] };
+}
+
 /** 받은 답이 하나도 없으면 null. 0건과 자료 없음을 구분한다. */
 export function countMentions(results) {
-  let answers = 0, hits = 0;
+  let answers = 0, hits = 0, priced = 0, pricedHits = 0;
   const examples = [], models = new Map();
-  for (const r of results) {
-    const names = new Map((r.models ?? []).map((m) => [m.model_id, m.name]));
-    for (const [id, name] of names) if (!models.has(id)) models.set(id, { id, name, answers: 0, hits: 0 }); // 답이 없는 AI도 남긴다
-    const counted = new Set(); // 한 질문에 AI마다 답 하나만 센다
-    for (const a of r.responses ?? []) {
-      const name = names.get(a.model_id) ?? a.model_id;
-      if (!models.has(a.model_id)) models.set(a.model_id, { id: a.model_id, name, answers: 0, hits: 0 });
-      if (a.status !== "ok" || !a.response_text?.trim() || counted.has(a.model_id)) continue;
-      counted.add(a.model_id);
-      answers++;
-      models.get(a.model_id).answers++;
-      const sentence = plain(a.response_text).split(/(?<=[.!?。])\s+|\n+/).map(trim).find((s) => spot(s) >= 0);
-      if (!sentence) continue;
-      hits++;
-      models.get(a.model_id).hits++;
-      examples.push({ model: name, question: r.question.text, sentence: excerpt(sentence), url: `https://www.genrank.com/ko-kr/q/${encodeURIComponent(r.question.slug)}` });
-    }
+  for (const q of results.map(readQuestion)) for (const a of q.answers) {
+    if (!models.has(a.id)) models.set(a.id, { id: a.id, name: a.name, answers: 0, hits: 0 }); // 답이 없는 AI도 남긴다
+    if (!a.ok) continue;
+    const m = models.get(a.id);
+    answers++; m.answers++;
+    if (a.price) { priced++; if (a.refund) pricedHits++; }
+    if (!a.refund) continue;
+    hits++; m.hits++;
+    examples.push({ model: a.name, question: q.text, sentence: a.refund, url: q.url });
   }
-  return answers ? { answers, hits, models: [...models.values()], examples } : null;
+  return answers ? { answers, hits, priced, pricedHits, models: [...models.values()], examples } : null;
 }
 
 function client({ key, fetchFn = fetch, wait = 6100 }) {
@@ -95,5 +94,10 @@ export async function gather({ plan, ...options }) {
   if (!Object.values(kinds).some(Boolean)) throw new Error("받은 답이 없습니다");
   // 두 업종에 든 질문도 AI끼리 비교할 때는 한 번만 센다
   const ai = { questions: results.size, models: countMentions([...results.values()]).models };
-  return { sample: false, week, ai, kinds };
+  // 질문별 화면에 쓸 자료. 회원권 값은 계산식이 같은 헬스장과 요가·필라테스에서만 쓴다
+  const questions = [...results.values()].map((r) => {
+    const q = readQuestion(r), own = Object.keys(byKind).filter((k) => byKind[k].has(q.slug));
+    return { ...q, kinds: own, answers: q.answers.map((a) => (own.some((k) => k === "gym" || k === "yoga") ? a : { ...a, passes: [] })) };
+  });
+  return { sample: false, week, ai, kinds, questions };
 }
