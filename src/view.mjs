@@ -60,16 +60,36 @@ export function todayLine(kind, input, today) {
   const now = { ...input, quit: today }, q = quote(kind, now), at = daysBetween(input.start, today) + 1;
   if (at < 1 || at > q.total) return null;
   const drop = q.refund - quote(kind, { ...input, quit: addDays(today, 7) }).refund;
-  return { days: at, text: `오늘 그만두면 ${won(q.refund)}을 돌려받습니다.${drop > 0 ? ` 한 주 미루면 ${won(drop)} 줄어듭니다.` : ""}` };
+  const week = drop > 0 ? `한 주 미루면 ${won(drop)} 줄어듭니다.` : "";
+  return { days: at, week, text: `오늘 그만두면 ${won(q.refund)}을 돌려받습니다.${week && ` ${week}`}` };
+}
+
+/** 적어 둔 회원권을 다시 열 때마다 오늘 금액을 남긴다. prev는 오늘보다 앞서 마지막으로 본 날. 회원권을 고치면 새로 시작한다. */
+export function visit(old, date, refund, sig) {
+  if (!old?.last || old.sig !== sig || old.last.date > date) return { sig, last: { date, refund } };
+  return old.last.date === date ? { ...old, last: { date, refund } } : { sig, last: { date, refund }, prev: old.last };
+}
+
+/** 적어 둔 회원권 한 장의 오늘 소식. 이용 중이 아니면 null. */
+export function news(kind, mine, today, old) {
+  const k = KINDS[kind], n = (v) => Number(String(v ?? "").replace(/[,\s]/g, ""));
+  if (!k || k.unit === "session" || !(n(mine?.paid) > 0)) return null;
+  const input = { paid: n(mine.paid), months: n(mine.months), start: mine.start };
+  try {
+    const line = todayLine(kind, input, today);
+    if (!line) return null;
+    const { refund } = quote(kind, { ...input, quit: today }), seen = visit(old, today, refund, `${input.paid}/${input.months}/${input.start}`), lost = seen.prev ? seen.prev.refund - refund : 0;
+    return { seen, name: `${k.name} ${input.months}개월`, refund, slug: k.slug, since: lost > 0 ? `${day(seen.prev.date)}에 봤을 때보다 ${won(lost)} 줄었습니다.` : refund === 0 ? "이 기준으로는 돌려받을 돈이 없습니다." : line.week };
+  } catch { return null; } // 적다 만 값
 }
 
 /** 달력에 넣을 일정. 학원은 금액이 줄기 전 마지막 날, 나머지는 고른 날. 전날 오전 9시에 알린다. */
-export function calendar(kind, input, stamp) {
+export function calendar(kind, input, stamp, url = "") {
   const drop = KINDS[kind].rule === "academy" ? nextDrop(kind, input) : null;
   const on = drop?.last ?? input.quit, refund = drop?.before ?? quote(kind, input).refund, flat = (ymd) => ymd.replaceAll("-", "");
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//quit-day//KO", "BEGIN:VEVENT", `UID:${kind}-${flat(on)}@quit-day`, `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${flat(on)}`, `DTEND;VALUE=DATE:${flat(addDays(on, 1))}`, `SUMMARY:${KINDS[kind].name} 계속 다닐지 정하는 날`,
-    `DESCRIPTION:이날까지 그만두겠다고 알리면 약 ${won(refund).replaceAll(",", "\\,")}을 돌려받습니다.`, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:그만두는 날", "TRIGGER:-PT15H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+    `DESCRIPTION:이날까지 그만두겠다고 알리면 약 ${won(refund).replaceAll(",", "\\,")}을 돌려받습니다.`, ...(url ? [`URL:${url}`.replace(/(.{70})(?=.)/g, "$1\r\n ")] : []), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:그만두는 날", "TRIGGER:-PT15H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }
 
 export function questions(kind) {

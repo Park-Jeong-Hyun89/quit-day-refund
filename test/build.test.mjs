@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { aiPage, build, page, questionPage, questionsPage } from "../build.mjs";
+import { aiPage, build, finding, page, questionPage, questionsPage } from "../build.mjs";
 import { readQuestion } from "../src/genrank.mjs";
 
 const sample = JSON.parse(readFileSync(new URL("../sample.json", import.meta.url), "utf8"));
@@ -217,4 +217,28 @@ test("두 번째 표의 월 이용료도 총액으로 화면에 나오지 않는
   const { main, one } = screens("| 지점 | 운영시간 |\n| --- | --- |\n| A짐 | 24시간 |\n\n| 헬스장 | 월 이용료 |\n| --- | --- |\n| A짐 | 3개월권 6만원 |");
   assert.match(main, /id="paid" value="600,000"/);
   for (const html of [main, one]) assert.doesNotMatch(html, /34,000원|paid=60000&|class="pick"/);
+});
+test("얼마를 떼는지 숫자로 말한 답을 세어 첫 화면과 AI 비교에 알린다", () => {
+  const ask = (slug, t) => ({ ...readQuestion({ question: { slug, text: `질문 ${slug}` }, models: [{ model_id: "a", name: "가 AI" }, { model_id: "b", name: "나 AI" }], responses: [{ model_id: "a", status: "ok", response_text: t }, { model_id: "b", status: "ok", response_text: "시설이 좋습니다." }] }), kinds: ["gym"] });
+  const data = { ...sample, questions: [ask("x", "중도 해지하면 위약금 10%를 뗍니다."), ask("y", "환불 규정을 확인하세요.")] };
+  const f = finding(data);
+  assert.deepEqual([f.answers, f.hits, f.rated.length], [4, 2, 1]);
+  const ai = aiPage({ ...data, ai: { questions: 2, models: [{ id: "a", name: "가 AI", answers: 2, hits: 2 }, { id: "b", name: "나 AI", answers: 20, hits: 0 }] } });
+  assert.match(ai, /<h1>AI 답 4개 가운데 그만두면 얼마를 떼는지 숫자로 말한 답은 1개<\/h1>/);
+  assert.match(ai, /위약금 10%를 뗍니다\.<footer>가 AI, 질문 “질문 x” <a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/x">GenRank 원본/);
+  assert.match(ai, /나 AI: 답 20개에서 환불을 말한 것은 0번/);
+  assert.match(ai, /환불을 말한 답 2개 보기/);
+  assert.match(page("gym", data), /<a href="\.\.\/ai\/">AI 답 4개 가운데[^<]*1개<\/a>/);
+  const live = { ...data, sample: false };
+  assert.equal(finding({ ...live, week: "2026-12-27" }).note, "");
+  assert.match(aiPage({ ...live, week: "2027-01-03" }), /숫자로 말한 답은 1개 \(자동 집계\)<\/h1>[^]*data-text="[^"]*1개예요\(자동 집계\)/); // 사람이 읽어 확인하기 전
+  assert.equal(finding({ ...sample, questions: [] }), null);
+  assert.doesNotMatch(page("gym", { ...sample, questions: [] }), /class="fact"/);
+});
+test("자료가 나오는 곳마다 GenRank의 그 질문이나 분류로 잇는다", () => {
+  const data = { ...sample, questions: sample.questions.map((q) => ({ ...q, url: `https://www.genrank.com/ko-kr/q/${q.slug}` })) }, at = (html, u) => html.split(`href="${u}"`).length - 1;
+  for (const q of data.questions) assert.equal(at(questionsPage(data), q.url), 1, q.slug);
+  const q = data.questions[0];
+  assert.equal(at(questionPage(q, data), q.url), q.answers.filter((a) => a.ok).length);
+  for (const [kind, c] of [["gym", "services-fitness-gyms"], ["yoga", "services-fitness-yoga"], ["academy", "services-education"]]) assert.ok(at(page(kind, sample), `https://www.genrank.com/ko-kr/c/${c}`) === 1, kind);
 });

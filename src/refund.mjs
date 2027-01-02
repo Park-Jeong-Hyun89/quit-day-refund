@@ -1,9 +1,9 @@
 // 환불 예상 금액 계산. 브라우저와 Node가 같은 파일을 쓴다. 금액은 원 단위에서 버린다.
 export const KINDS = {
-  gym: { slug: "gym", name: "헬스장", rule: "prorated", unit: "day", paid: 600000, months: 12, monthly: true },
-  yoga: { slug: "yoga-pilates", name: "요가·필라테스", rule: "prorated", unit: "day", paid: 900000, months: 6, monthly: true },
-  pt: { slug: "pt", name: "횟수제 PT", rule: "prorated", unit: "session", paid: 1000000, sessions: 20 },
-  academy: { slug: "academy", name: "학원", rule: "academy", unit: "day", paid: 900000, months: 3 },
+  gym: { slug: "gym", category: "services-fitness-gyms", name: "헬스장", rule: "prorated", unit: "day", paid: 600000, months: 12, monthly: true },
+  yoga: { slug: "yoga-pilates", category: "services-fitness-yoga", name: "요가·필라테스", rule: "prorated", unit: "day", paid: 900000, months: 6, monthly: true },
+  pt: { slug: "pt", category: "services-fitness-pt", name: "횟수제 PT", rule: "prorated", unit: "session", paid: 1000000, sessions: 20 },
+  academy: { slug: "academy", category: "services-education", name: "학원", rule: "academy", unit: "day", paid: 900000, months: 3 },
 };
 
 /** 낸 돈과 한 달권 값의 한도. 입력, 계산, 링크가 같이 쓴다. */

@@ -27,18 +27,26 @@ button:disabled { opacity: .5; cursor: default; }
 :is(a, button, input):focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
 
 /* 머리 */
-header { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; padding: 8px var(--side); }
+header { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; padding: 8px var(--side) 0; }
 .logo { font: 400 22px/44px var(--display); text-decoration: none; }
 nav { display: flex; gap: 0 18px; overflow-x: auto; scrollbar-width: none; }
+.see { margin-left: auto; }
 nav a { flex: none; padding: 9px 0; text-decoration: none; border-bottom: 3px solid transparent; }
 nav a[aria-current] { border-color: var(--track); font-weight: 700; }
 #fresh { margin: 0; padding: 10px var(--side); background: var(--ink); color: var(--bg); font-size: 15px; }
 #fresh:empty { display: none; }
 #fresh button { min-height: 32px; padding: 2px 12px; margin-left: 6px; font-size: 14px; color: var(--ink); background: var(--bg); }
 
+/* 적어 둔 회원권의 오늘 소식 */
+#mine { display: grid; gap: 8px; margin: 0 0 24px; }
+#mine a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; align-items: center; max-width: 30em; padding: 12px 16px; color: var(--print); background: var(--go); text-decoration: none; }
+#mine b { grid-row: span 2; font: 400 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+#mine span { font-size: 15px; }
+#mine span:first-child { font-weight: 700; }
+
 /* 계산 */
 .track { background: var(--track); color: #fff; }
-.lead { max-width: 34em; margin: 12px 0 0; font-size: 18px; }
+.lead { max-width: 38em; text-wrap: pretty; margin: 12px 0 0; font-size: 18px; }
 .passes { display: flex; gap: 10px; margin: 20px calc(var(--side) * -1) 0; padding: 4px var(--side) 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: var(--side); }
 .pick { flex: none; display: grid; padding: 9px 16px; text-align: left; line-height: 1.35; color: #fff; background: var(--deep); border-left: 5px dotted var(--track); scroll-snap-align: start; }
 .pick span { font-size: 13px; font-weight: 400; }
@@ -93,10 +101,23 @@ form input::placeholder { color: #ffffffb0; font-weight: 400; font-size: 15px; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 #share { color: var(--print); background: var(--go); }
 #calendar { color: #fff; background: var(--deep); }
+.keep { margin: 12px 0 0; font-size: 15px; }
 .quote { margin: 26px 0 0; padding: 14px 0 0; border-top: 1px solid #ffffff66; max-width: 46em; }
 .quote figcaption { font-size: 15px; }
 
-/* 계산 과정, 물어볼 말, 보낼 문구 */
+/* 계산 과정은 영수증, 물어볼 말은 메모, 보낼 문구는 문자 모양 */
+.bill, .memo { padding: 22px 20px 26px; color: var(--print); background: var(--paper); align-self: start; }
+.bill { --line: #1b161440; --ink: var(--print); padding-bottom: 34px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px)); }
+.bill dl div { border-bottom-style: dashed; }
+.bill .total { border-bottom: 0 !important; border-top: 3px solid var(--print); margin-top: 8px; padding-top: 12px; align-items: baseline; }
+.bill .total dd { font: 400 30px/1 var(--display); }
+.memo { border-top: 10px solid var(--go); }
+.memo ol { padding: 0; list-style: none; }
+.memo li { position: relative; padding-left: 30px; margin: 10px 0; }
+.memo li::before { content: ""; position: absolute; left: 0; top: 4px; width: 17px; height: 17px; border: 2px solid var(--print); }
+:is(.bill, .memo) button { color: var(--paper); background: var(--print); }
+.sms #notice { padding: 14px 16px; color: var(--print); background: var(--go); border-radius: 18px 18px 4px 18px; }
+
 .sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 32px 44px; }
 dl { margin: 12px 0 0; }
 dl div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -105,6 +126,24 @@ dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 ol { margin: 12px 0; padding-left: 1.3em; }
 li { margin: 6px 0; }
 #notice { white-space: pre-line; margin: 12px 0; }
+
+/* 모든 답에서 찾은 사실 */
+.fact { margin: 0; padding: 11px var(--side); color: var(--go); background: var(--print); font-weight: 700; line-height: 1.45; text-wrap: balance; }
+.fact a { text-underline-offset: 4px; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(11px, 1fr)); gap: 4px; margin: 24px 0 12px; }
+.wall i, .key i { height: 17px; border: 1.5px solid #ffffff8c; }
+.wall .hit, .key .hit { background: var(--paper); border-color: var(--paper); }
+.wall .rate, .key .rate { background: var(--go); border-color: var(--go); }
+.wall .rate { grid-area: span 3 / span 3; height: auto; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 22px; font-size: 15px; }
+.key i { display: inline-block; width: 11px; margin-right: 7px; vertical-align: -3px; }
+.never { margin: 20px 0 0; font-size: 18px; font-weight: 700; }
+#tell, .go { color: var(--print); background: var(--go); }
+.go { min-height: 44px; padding: 9px 18px; color: #fff; background: var(--deep); font-weight: 700; text-decoration: none; border-radius: 3px; }
+summary { padding: 9px 0; font-weight: 700; cursor: pointer; }
+.ai details ul { margin: 0; padding: 0 0 0 1.1em; max-width: 46em; }
+.ai details span { display: block; font-size: 14px; }
+.from { margin: 2px 0 0; font-size: 15px; }
 
 /* AI가 한 말 */
 .said { background: var(--go); color: var(--print); }
@@ -137,7 +176,10 @@ blockquote footer { font-size: 14px; font-weight: 400; }
 .near { display: grid; gap: 6px; }
 .list ul { margin: 10px 0 0; padding: 0; list-style: none; }
 .list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.list li span { color: var(--soft); font-size: 15px; }
+.list li > span { color: var(--soft); font-size: 15px; }
+.six { display: inline-flex; gap: 3px; margin-right: 8px; vertical-align: -2px; }
+.six i { width: 9px; height: 14px; border: 1.5px solid var(--ink); }
+.six .hit { background: var(--ink); }
 .list div + div { margin-top: 34px; }
 .find { display: block; max-width: 30em; margin-top: 20px; }
 .find input { display: block; width: 100%; height: 48px; margin-top: 4px; padding: 0 14px; font: 17px var(--text); color: var(--print); background: var(--paper); border: 0; border-radius: 3px; }
@@ -152,8 +194,15 @@ blockquote footer { font-size: 14px; font-weight: 400; }
   .desk form { grid-template-columns: 1fr; gap: 18px; }
   .desk .answer { grid-column: 2; grid-row: 1 / span 2; }
 }
-/* 휴대폰: 금액과 회원권이 먼저, 입력은 그다음 */
+/* 휴대폰: 금액과 회원권이 먼저, 입력은 그다음. 값을 고치는 동안에도 금액이 위에 붙어 있다 */
 @media (max-width: 899px) {
+  header { gap: 0 16px; }
+  .see { gap: 14px; font-size: 15px; }
+  .calc { order: 1; width: 100%; justify-content: space-between; gap: 0 8px; }
+  .desk { gap: 0; }
+  .answer { display: contents; }
+  #result { position: sticky; top: 0; z-index: 2; margin: 0 calc(var(--side) * -1); padding: 8px var(--side) 6px; background: var(--track); }
+  .desk form { margin-top: 24px; }
   .desk form { order: 2; padding-top: 18px; border-top: 1px solid #ffffff66; }
   .desk #error { order: 1; }
   #versus div { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }

@@ -1,13 +1,15 @@
 // 계산 화면. 입력을 읽어 view.mjs의 함수로 다시 그린다.
 import { KINDS, MOST, addDays, daysBetween, addMonths, quote } from "./refund.mjs";
-import { calendar, fromLink, hint, lines, notice, position, questions, result, ticket, toLink, todayLine, versus, won } from "./view.mjs";
+import { calendar, fromLink, hint, lines, news, notice, position, questions, result, ticket, toLink, todayLine, versus, won } from "./view.mjs";
 
 const $ = (id) => document.getElementById(id);
+const SEEN = "quit-day-seen", base = document.body.dataset.up;
 const KEY = "quit-day-v1", kind = document.body.dataset.kind, k = KINDS[kind], session = k.unit === "session";
 const FIELDS = session ? ["paid", "sessions"] : ["paid", "months", "start", ...(k.monthly ? ["monthly"] : [])];
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
 let touched = false; // 내가 고친 뒤에만 저장한다. 받은 링크나 AI가 적은 값을 보기만 할 때는 내 값을 덮어쓰지 않는다
+let own = false; // 지금 값이 내가 적은 회원권인지. 예시나 받은 링크에서 날짜만 끄는 것은 내 것이 아니다
 let current = null; // 지금 화면의 계산. 입력이 틀리면 null이라 앞 결과를 보내지 않는다
 let picked = 0; // 고른 날. 기간을 고쳐 쓰는 동안 막대가 줄어도 잊지 않는다
 const number = (id) => { const t = $(id).value.replace(/[,\s]/g, ""); return /^\d+$/.test(t) ? Number(t) : NaN; };
@@ -63,6 +65,7 @@ function draw() {
   if (!touched) return;
   saved[kind] = { ...Object.fromEntries(FIELDS.map((id) => [id, $(id).value])), quit: picked };
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+  greet(!$("mine").hidden);
 }
 
 function fill(values) {
@@ -81,18 +84,32 @@ const first = { ...Object.fromEntries(FIELDS.map((id) => [id, $(id).value])), qu
 function open() {
   const shared = fromLink(kind, location.hash), mine = shared ?? saved[kind];
   touched = false;
+  own = !shared && Boolean(saved[kind]);
   fill({ ...(k.monthly ? { monthly: "" } : {}), ...(mine ?? first) });
   if (mine) mark(null);
   draw();
 }
 
-const edited = () => { touched = true; mark(null); draw(); };
+/** 적어 둔 회원권의 오늘 금액과, 지난번에 봤을 때와의 차이를 맨 위에 보여 준다. 본 금액은 이 기기에만 남긴다.
+    처음 적는 동안에는 남기기만 한다. 맨 위에 새 칸이 생기면 입력하던 자리가 밀린다. */
+function greet(show = true) {
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem(SEEN)) ?? {}; } catch {}
+  const rows = Object.keys(KINDS).map((id) => [id, news(id, saved[id], now(), seen[id])]).filter(([, r]) => r);
+  $("mine").hidden = !show || !rows.length;
+  $("mine").innerHTML = rows.map(([, r]) => `<a href="${base}${r.slug}/"><span>${r.name}, 오늘 그만두면</span><b>${won(r.refund)}</b><span>${r.since}</span></a>`).join("");
+  if (!rows.length) return;
+  try { localStorage.setItem(SEEN, JSON.stringify({ ...seen, ...Object.fromEntries(rows.map(([id, r]) => [id, r.seen])) })); } catch {}
+}
+
+const edited = () => { own = touched = true; mark(null); draw(); };
 $("form").addEventListener("submit", (e) => e.preventDefault());
 $("form").addEventListener("input", edited);
 for (const id of ["paid", "monthly"]) $(id)?.addEventListener("change", () => { const n = number(id); if (n >= 0) $(id).value = n.toLocaleString("ko-KR"); draw(); });
-$("quit").addEventListener("input", () => { picked = Number($("quit").value); if ($("own")?.getAttribute("aria-pressed") !== "false") touched = true; draw(); });
+$("quit").addEventListener("input", () => { picked = Number($("quit").value); touched = own; draw(); });
 document.querySelectorAll(".pick").forEach((b) => b.addEventListener("click", () => {
   touched = false;
+  own = b.id === "own" && Boolean(saved[kind]);
   if (b.id === "own") { fill({ ...first, ...(k.monthly ? { monthly: "" } : {}), ...saved[kind] }); mark(null); draw(); $("paid").focus(); $("paid").select(); return; }
   const comma = (n) => (n ? Number(n).toLocaleString("ko-KR") : "");
   fill({ paid: comma(b.dataset.paid), months: b.dataset.months, monthly: comma(b.dataset.monthly), start: first.start, quit: first.quit });
@@ -121,10 +138,11 @@ $("calendar")?.addEventListener("click", () => {
   if (!current) return;
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([calendar(kind, current, stamp)], { type: "text/calendar" }));
+  a.href = URL.createObjectURL(new Blob([calendar(kind, current, stamp, `${location.origin}${location.pathname}#${toLink(kind, current)}`)], { type: "text/calendar" }));
   a.download = "quit-day.ics";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 addEventListener("hashchange", open);
 open();
+greet();

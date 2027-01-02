@@ -9,6 +9,16 @@ if (box) watch({ box, week: box.dataset.week, url: box.dataset.url, today: local
 const here = document.querySelector("nav a[aria-current]"), menu = here?.parentElement;
 if (menu && here.offsetLeft + here.offsetWidth > menu.offsetLeft + menu.clientWidth) menu.scrollLeft = here.offsetLeft - menu.offsetLeft - 16; // 좁은 화면에서 지금 메뉴가 가려지지 않게
 
+const tell = document.getElementById("tell");
+tell?.addEventListener("click", async () => {
+  const text = tell.dataset.text, url = location.href.split("#")[0], before = tell.textContent;
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try { return await navigator.share({ title: document.title, text, url }); } catch (e) { if (e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); tell.textContent = "복사했습니다"; } catch { tell.textContent = "복사하지 못했습니다"; }
+  setTimeout(() => (tell.textContent = before), 2000);
+});
+
 const find = document.getElementById("find");
 find?.addEventListener("input", () => {
   const words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);

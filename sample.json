@@ -116,7 +116,8 @@
      "ok": true,
      "refund": "장기 회원권은 중도 해지 조건을 먼저 확인하세요.",
      "price": false,
-     "passes": []
+     "passes": [],
+     "rate": null
     },
     {
      "id": "b",
@@ -131,7 +132,8 @@
        "monthly": 90000,
        "sentence": "12개월 480,000원, 1개월 90,000원으로 안내합니다."
       }
-     ]
+     ],
+     "rate": null
     }
    ]
   },
@@ -149,7 +151,8 @@
      "ok": true,
      "refund": "환불 규정을 계약서에서 확인하는 편이 좋습니다.",
      "price": false,
-     "passes": []
+     "passes": [],
+     "rate": null
     },
     {
      "id": "b",
@@ -172,7 +175,8 @@
      "ok": true,
      "refund": "중도 포기할 때 환불 기준을 미리 물어보세요.",
      "price": false,
-     "passes": []
+     "passes": [],
+     "rate": null
     },
     {
      "id": "b",
@@ -180,7 +184,8 @@
      "ok": true,
      "refund": null,
      "price": false,
-     "passes": []
+     "passes": [],
+     "rate": null
     }
    ]
   }

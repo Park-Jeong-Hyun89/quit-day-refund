@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calendar, fromLink, hint, notice, result, ticket, toLink, todayLine, versus } from "../src/view.mjs";
+import { calendar, fromLink, hint, news, notice, result, ticket, toLink, todayLine, versus, visit } from "../src/view.mjs";
 
 test("결과 링크에 담은 값이 그대로 돌아온다", () => {
   const gym = { paid: 840000, months: 6, start: "2027-02-01", quit: "2027-03-02" };
@@ -44,7 +44,7 @@ test("장기권을 그만둔 값과 한 달권을 이어 산 값을 견준다", 
   for (const [k, i, m] of [["gym", pass, null], ["gym", pass, 0], ["gym", { ...pass, quit: "2027-01-03" }, 140000], ["academy", pass, 140000]]) assert.equal(versus(k, i, m), "");
 });
 test("이용 중일 때만 오늘 금액과 한 주 뒤 줄어들 돈을 알린다", () => {
-  assert.deepEqual(todayLine("gym", pass, "2027-02-02"), { days: 30, text: "오늘 그만두면 388,459원을 돌려받습니다. 한 주 미루면 9,109원 줄어듭니다." });
+  assert.deepEqual(todayLine("gym", pass, "2027-02-02"), { days: 30, week: "한 주 미루면 9,109원 줄어듭니다.", text: "오늘 그만두면 388,459원을 돌려받습니다. 한 주 미루면 9,109원 줄어듭니다." });
   for (const day of ["2027-01-03", "2028-01-04"]) assert.equal(todayLine("gym", pass, day), null, day);
   assert.equal(todayLine("pt", { paid: 1, sessions: 2, usedSessions: 1 }, "2027-02-02"), null);
 });
@@ -59,4 +59,22 @@ test("한 달권 값도 낸 돈과 같은 한도로 막는다 (PR #6 검수)", (
   assert.equal(link(1e9).monthly, "1,000,000,000");
   assert.equal(link(1e9 + 1), null);
   assert.equal(versus("gym", { paid: 480000, months: 12, start: "2027-01-04", quit: "2027-02-02" }, 1e9 + 1), "");
+});
+test("다시 열면 지난번에 본 날과 견줘 줄어든 돈을 알린다", () => {
+  const mine = { paid: "475,000", months: "12", start: "2027-01-04" };
+  const first = news("gym", mine, "2027-01-04");
+  assert.equal(first.since, "한 주 미루면 9,109원 줄어듭니다.");
+  const later = news("gym", mine, "2027-02-02", first.seen);
+  assert.equal(later.refund, 388459);
+  assert.equal(later.since, `1월 4일에 봤을 때보다 ${(first.refund - 388459).toLocaleString("ko-KR")}원 줄었습니다.`);
+  assert.equal(news("gym", mine, "2027-02-02", later.seen).since, later.since); // 같은 날 다시 열어도 그대로
+  assert.equal(news("gym", mine, "2027-02-03", later.seen).seen.prev.date, "2027-02-02");
+  assert.equal(news("gym", { ...mine, paid: "500,000" }, "2027-02-03", later.seen).seen.prev, undefined); // 회원권을 고치면 새로 시작한다
+  for (const [kind, m, d] of [["gym", mine, "2027-01-03"], ["gym", mine, "2028-01-04"], ["gym", { paid: "", months: "12", start: "2027-01-04" }, "2027-01-05"], ["gym", { ...mine, start: "" }, "2027-01-05"], ["pt", { paid: "1", sessions: "2" }, "2027-01-05"], ["gym", undefined, "2027-01-05"], ["none", mine, "2027-01-05"]]) assert.equal(news(kind, m, d), null);
+  assert.deepEqual(visit({ sig: "a", last: { date: "2027-03-01", refund: 1 } }, "2027-02-01", 5, "a"), { sig: "a", last: { date: "2027-02-01", refund: 5 } }); // 기기 날짜가 뒤로 갔을 때
+});
+test("달력 일정에는 그 계산을 여는 링크가 들어가고 줄 길이를 지킨다", () => {
+  const url = `https://x.test/gym/#${toLink("gym", { ...pass, monthly: 140000 })}`, text = calendar("gym", pass, "x", url);
+  assert.ok(text.replaceAll("\r\n ", "").includes(`URL:${url}\r\n`));
+  for (const l of text.split("\r\n").filter((x) => /^(URL| )/.test(x))) assert.ok(l.length <= 75);
 });

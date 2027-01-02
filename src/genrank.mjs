@@ -15,6 +15,14 @@ const FRANCHISE = new RegExp([
 ].join("|"), "g");
 /** 환불을 말한 자리. 없으면 -1 */
 const spot = (s) => s.replace(FRANCHISE, (m) => " ".repeat(m.length)).search(WORDS);
+// 1/2은 날짜일 수도 있다. "수강료의 1/2"처럼 기준이 앞에 있으면 비율이고, 없으면 한 자리이고 기한 말이 붙지 않을 때만 비율로 본다
+const DUE = "\\s*(?:부터|이전|이후|일)", PART = `(?:(?<=의\\s*)\\d{1,2}\\s*/\\s*\\d{1,2}(?![\\d/]|${DUE})|(?<![\\d/])\\d\\s*/\\s*\\d(?![\\d/]|\\s*까지|${DUE}))`;
+const SHARE = `(?:\\d{1,3}(?:\\.\\d+)?\\s*(?:%|퍼센트)|${PART})`, SUM = "(?:\\d[\\d,.]*\\s*만?\\s*원)";
+// 숫자가 환불이나 공제에 바로 이어질 때만 센다. 사이에 아래 말만 올 수 있어 할인율, 날짜, 합격률은 걸리지 않는다
+const LINK = "(?:\\s|[:(]|은|는|이|가|을|를|의|로|시|최대|약|총|전체|잔여|잔액|남은|기간|이용|금액|비율|한도|상한|계약|대금|회원권|회비|수업료|이용료|수강료|결제|낸|돈|보통|대개)*";
+const RATE = new RegExp(`(?:위약금|수수료|공제액?|환불(?:액|금|율)?|해지)${LINK}(?:${SHARE}|${SUM})(?!\\s*(?:할인|대|부터|(?:까지)?\\s*(?:신청|접수|문의)))|(?:${SHARE}|${SUM})(?:\\s|을|를|의|가|이|만|까지|정도|금액)*(?:위약금|수수료|공제|환불|차감|반환)(?!\\s*(?:이|은|부담|걱정)?\\s*(?:없|불가|안\\s|문의|신청|접수|기간|규정|보장))`);
+/** 그만두면 얼마를 떼거나 돌려주는지 비율이나 금액으로 적은 문장인지 */
+const rated = (s) => spot(s) >= 0 && RATE.test(s);
 /** 긴 문장은 환불을 말한 자리 둘레 160자만 옮긴다. */
 function excerpt(s, max = 160) {
   if (s.length <= max) return s;
@@ -29,8 +37,8 @@ export function readQuestion(r) {
     const now = answers.get(a.model_id) ?? { id: a.model_id, name: a.model_id, ok: false };
     answers.set(a.model_id, now);
     if (now.ok || a.status !== "ok" || !a.response_text?.trim()) continue; // 한 질문에 AI마다 답 하나만 센다
-    const found = sentences(a.response_text).map(trim).find((s) => spot(s) >= 0);
-    Object.assign(now, { ok: true, refund: found ? excerpt(found) : null, price: saysPrice(a.response_text), passes: passesIn(a.response_text).map((p) => ({ ...p, sentence: p.sentence.slice(0, 160) })) });
+    const all = sentences(a.response_text).map(trim), found = all.find((s) => spot(s) >= 0), rate = all.find(rated);
+    Object.assign(now, { ok: true, refund: found ? excerpt(found) : null, rate: rate ? excerpt(rate) : null, price: saysPrice(a.response_text), passes: passesIn(a.response_text).map((p) => ({ ...p, sentence: p.sentence.slice(0, 160) })) });
   }
   return { slug: r.question.slug, text: r.question.text, url: `https://www.genrank.com/ko-kr/q/${encodeURIComponent(r.question.slug)}`, answers: [...answers.values()] };
 }
